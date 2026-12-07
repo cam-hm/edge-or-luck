@@ -1,0 +1,9 @@
+{
+  "$comment": "How the aiui harness sets up, builds, checks and serves this repo. Agents must not change this file.",
+  "stack": "repository of static agentic websites (plain JavaScript ES modules with JSDoc and // @ts-check, no framework or bundler), one folder per site under sites/, each made with the vendored agentify-website skill in tools/agentify-website; Node 22 for tools and node:test",
+  "setup": ["npm ci"],
+  "build": "npm run build",
+  "tests": ["npm test", "npm run typecheck"],
+  "serve": { "command": "node tools/serve_sites.mjs", "url": "http://localhost:8091", "ready": "/" },
+  "pages": ["/"]
+}

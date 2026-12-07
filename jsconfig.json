@@ -3,12 +3,19 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "allowJs": true,
     "checkJs": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["sites/auditor/js/**/*.js", "sites/auditor/site-actions.js"]
+  "include": [
+    "sites/*/js/**/*.js",
+    "sites/*/site-actions.js"
+  ]
 }
