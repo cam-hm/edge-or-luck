@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "edge_or_luck"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

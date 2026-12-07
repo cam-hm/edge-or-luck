@@ -1,0 +1,78 @@
+{
+  "brand": "Edge or Luck? Assistant",
+  "networks": [
+    {
+      "name": "edge_or_luck",
+      "front_man": "edge_or_luck_assistant",
+      "hocon": "./edge_or_luck.network.json",
+      "description": "Explains, in plain words, whether a trading bot's backtest on this page shows an edge or just luck.",
+      "tags": [
+        "agentified-website",
+        "trading",
+        "statistics"
+      ],
+      "sample_queries": [
+        "Load the coin-flip example and tell me if it is luck",
+        "What does the verdict on this page mean?",
+        "How many versions could the seller have tried before this is just luck?",
+        "Should I buy this bot?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "edge_or_luck",
+    "front_man": "edge_or_luck_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#17324d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "edge_or_luck",
+        "front_man": "edge_or_luck_assistant",
+        "aliases": [
+          "edge_or_luck",
+          "edge_or_luck_assistant"
+        ],
+        "url": "edge_or_luck"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_audit",
+      "load_example"
+    ]
+  }
+}

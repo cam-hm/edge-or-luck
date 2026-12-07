@@ -1,0 +1,21 @@
+{
+  "name": "edge-or-luck",
+  "private": true,
+  "type": "module",
+  "description": "Agentic websites that check whether a trading bot's backtest shows an edge or just luck.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "samples": "node tools/make_samples.mjs",
+    "build": "node tools/agentify-website/scripts/build_network.mjs sites/auditor/edge_or_luck.hocon --manifest sites/auditor/agent-manifest.json",
+    "check": "node tools/agentify-website/scripts/build_network.mjs sites/auditor/edge_or_luck.hocon --manifest sites/auditor/agent-manifest.json --check",
+    "test": "node --test \"sites/auditor/tests/*.test.mjs\"",
+    "typecheck": "tsc -p jsconfig.json",
+    "serve": "node tools/agentify-website/scripts/serve_site.mjs sites/auditor --port 8090"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

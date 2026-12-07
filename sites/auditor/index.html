@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edge or Luck? Check a trading bot's backtest</title>
+  <meta name="description" content="Before you pay for a trading bot, check whether its backtest shows an edge or just luck. Runs in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <p class="brand"><span class="brand-mark" aria-hidden="true">±</span> Edge or Luck?</p>
+      <p class="tagline">Before you pay for a trading bot, check whether its backtest shows an edge or just luck.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="load" class="card" aria-labelledby="load-heading">
+      <h1 id="load-heading">Check a backtest</h1>
+      <p>Load the bot's closed trades as a CSV file, one row per trade. The audit works out how likely it is that a bot with no edge at all would show the same result.</p>
+      <div class="load-row">
+        <label for="file-input">Trades file (CSV)</label>
+        <input id="file-input" type="file" accept=".csv,text/csv">
+      </div>
+      <p class="or">Or try a made-up example:</p>
+      <div id="sample-list" class="sample-list"></div>
+      <p id="load-status" role="status"></p>
+      <details class="format">
+        <summary>CSV format</summary>
+        <p>A header row with these columns, in any order: <code>open_time, close_time, symbol, side, lots, open_price, close_price, stop_loss, profit, commission, swap</code>. Times look like <code>2024-03-05 14:30</code>. <code>side</code> is <code>buy</code> or <code>sell</code>. <code>profit</code> is the result before commission and swap. <code>stop_loss</code>, <code>commission</code> and <code>swap</code> may be empty.</p>
+      </details>
+      <p class="privacy">Your file is read in this browser and is not uploaded anywhere. The assistant below sees only the summary numbers, and sends them to the AI provider you choose.</p>
+    </section>
+
+    <section id="report" class="card" aria-labelledby="verdict-heading" hidden>
+      <div id="verdict" class="verdict">
+        <h2 id="verdict-heading">Verdict: <span id="verdict-level"></span></h2>
+        <p id="verdict-headline" class="headline"></p>
+        <ul id="verdict-reasons" class="reasons"></ul>
+      </div>
+      <div class="report-grid">
+        <div>
+          <h3>Key numbers</h3>
+          <dl id="key-numbers" class="numbers"></dl>
+        </div>
+        <div>
+          <h3>By year</h3>
+          <table class="years">
+            <thead><tr><th scope="col">Year</th><th scope="col">Trades</th><th scope="col">Net</th><th scope="col">Mean</th></tr></thead>
+            <tbody id="year-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="caveat">The audit sees only the trades in the file. It cannot tell whether they are real, complete, or include every cost.</p>
+    </section>
+
+    <section id="assistant" class="assistant card" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Edge or Luck</h2>
+      <p>The assistant explains the audit in plain words and loads the examples. It never sees your trades, only the summary numbers.</p>
+      <p class="assistant-note">Your messages and this page's summary go to the AI provider you choose in the settings below.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Edge or Luck? is an open agentic website: its agents are published in <a href="agent-manifest.json">agent-manifest.json</a> and run in your browser. Not investment advice.</p>
+    </div>
+  </footer>
+</body>
+</html>

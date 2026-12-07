@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "edge_or_luck",
+      "front_man": "edge_or_luck_assistant",
+      "aliases": [
+        "edge_or_luck",
+        "edge_or_luck_assistant"
+      ],
+      "url": "edge_or_luck"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
