@@ -2,8 +2,8 @@
   "madeUp": "Every bot, seller, trade and number here is made up for the Edge or Luck? demo. Nothing is for sale.",
   "bots": [
     {
-      "id": "overfit-ollie",
-      "name": "Overfit Ollie",
+      "id": "aurum-trend-pro",
+      "name": "Aurum Trend Pro",
       "seller": "Brightwave Labs (made up)",
       "priceUsdPerMonth": 149,
       "sellerClaims": {
@@ -11,35 +11,35 @@
         "winRatePct": 43.6,
         "maxDrawdownPct": 17
       },
-      "description": "A trend-following gold bot with a spectacular 2023. Made up: its backtest is the best of 200 runs with no edge, and its forward test has no edge either.",
-      "tradesFile": "data/trades/overfit-ollie.csv",
+      "description": "A trend-following bot for gold that rides the strong moves of the London and New York sessions. 2023 was its best year yet, and it trades every day the market is open.",
+      "tradesFile": "data/trades/aurum-trend-pro.csv",
       "registration": {
         "registeredAt": "2024-01-02",
-        "rulesFile": "data/rules/overfit-ollie.txt",
-        "rulesHash": "3ace2970409cae30da7884fbbacc459ee540666f9015ee891a7e06d7ab778ec3"
+        "rulesFile": "data/rules/aurum-trend-pro.txt",
+        "rulesHash": "172bbe9ab285d9c3d81155277c179a2ece8921e7ec51aafb3a8a708f6a3a3108"
       }
     },
     {
-      "id": "steady-sam",
-      "name": "Steady Sam",
+      "id": "gold-pullback",
+      "name": "Gold Pullback",
       "seller": "Quiet Ledger Co. (made up)",
       "priceUsdPerMonth": 39,
       "sellerClaims": {
-        "backtestReturnPct": 10,
-        "winRatePct": 37.8,
-        "maxDrawdownPct": 8.9
+        "backtestReturnPct": 80.6,
+        "winRatePct": 44.8,
+        "maxDrawdownPct": 12.9
       },
-      "description": "A pullback bot that makes small, steady gains on gold. Made up: it wins 2 R with probability 0.4 in both the backtest and the forward test.",
-      "tradesFile": "data/trades/steady-sam.csv",
+      "description": "Buys the dip in rising gold and sells the bounce in falling gold, with a fixed stop and a fixed 2 R target on every trade. Fewer trades, calmer months.",
+      "tradesFile": "data/trades/gold-pullback.csv",
       "registration": {
         "registeredAt": "2024-01-02",
-        "rulesFile": "data/rules/steady-sam.txt",
-        "rulesHash": "2c74a1af8c6213bb8bcef1ce80e43c77fe796ccd5e80f76f2e0ab733b8dccb76"
+        "rulesFile": "data/rules/gold-pullback.txt",
+        "rulesHash": "fa57c81925cce47d397bfcfb21598c0b32b32b83d09c2c104b7156a5b211b0f5"
       }
     },
     {
-      "id": "edited-eddie",
-      "name": "Edited Eddie",
+      "id": "breakout-prime",
+      "name": "Breakout Prime",
       "seller": "Northgate Signals (made up)",
       "priceUsdPerMonth": 79,
       "sellerClaims": {
@@ -47,12 +47,12 @@
         "winRatePct": 38.8,
         "maxDrawdownPct": 13
       },
-      "description": "A breakout bot on gold. Made up: the seller changed one line of its published rules after registering them, so the text no longer matches the registered hash.",
-      "tradesFile": "data/trades/edited-eddie.csv",
+      "description": "A breakout bot for gold: it trades the break of the previous hour's range, with a tight stop and a 2 R target. Built for the London open.",
+      "tradesFile": "data/trades/breakout-prime.csv",
       "registration": {
         "registeredAt": "2024-01-02",
-        "rulesFile": "data/rules/edited-eddie.txt",
-        "rulesHash": "9212455e40535173ad1ffa2af3db2ec67754925f7eb45e5f52f324fe3a810141"
+        "rulesFile": "data/rules/breakout-prime.txt",
+        "rulesHash": "a865970862b33688e8f6ff437b852d541adc921221138474eb9353a900a0cb08"
       }
     }
   ]

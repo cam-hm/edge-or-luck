@@ -178,3 +178,8 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* The link to Edge or Luck?: a pill with a comfortable tap target. */
+a.audit-link { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--navy); font-weight: 650; text-decoration: none; margin-bottom: 8px; }
+a.audit-link:hover { background: #eaf1f8; }
+.bot-section.audit .note { margin: 0; }

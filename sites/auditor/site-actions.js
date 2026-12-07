@@ -5,6 +5,7 @@
 // The page script is imported by the same URL index.html loads it from, so both share
 // one page object.
 import { App } from "./js/app.js";
+import { AUDIT_PUBLISHED_SPEC, runAuditPublishedTrades } from "./js/published.js";
 
 class SiteActions {
   /**
@@ -13,6 +14,7 @@ class SiteActions {
   static registerActions(actions) {
     actions.register(SiteActions.readAuditAction());
     actions.register(SiteActions.loadExampleAction());
+    actions.register(SiteActions.auditPublishedAction());
   }
 
   static readAuditAction() {
@@ -23,6 +25,14 @@ class SiteActions {
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: () => App.page.getState(),
+    };
+  }
+
+  /** A read: it fetches and summarises a published file and leaves the page as it is. */
+  static auditPublishedAction() {
+    return {
+      ...AUDIT_PUBLISHED_SPEC,
+      execute: (/** @type {{url?: unknown, from?: unknown}} */ args) => runAuditPublishedTrades(args, { fetchImpl: App.page.fetchImpl }),
     };
   }
 

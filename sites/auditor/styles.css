@@ -177,3 +177,10 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* A published trades file: the URL is plain text and may be long. */
+.url-text { overflow-wrap: anywhere; font-weight: 600; }
+.table-scroll { overflow-x: auto; }
+table.compare th, table.compare td { text-align: left; vertical-align: top; }
+table.compare th[scope="row"] { font-weight: 600; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

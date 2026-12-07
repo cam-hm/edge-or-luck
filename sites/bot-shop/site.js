@@ -15,7 +15,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "I can tell you about the three made-up bots here: prices, the sellers' claims, what was registered, whether the rules still match, and how many trades come before and after registration. I can also reserve a demo licence for you. I can't judge whether a bot has an edge.";
+  static GREETING = "I can tell you about the three made-up bots here: prices, the sellers' claims, what was registered, whether the rules still match, and how many trades come before and after registration. I can also reserve a demo licence for you. I can't judge a bot myself, but I can ask Edge or Luck? to audit a bot's trades made after its registration, and tell you its answer.";
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after

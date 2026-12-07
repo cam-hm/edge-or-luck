@@ -1,0 +1,3 @@
+# Cloudflare Pages and Netlify: Edge or Luck? reads the trades files from another origin.
+/data/trades/*
+  Access-Control-Allow-Origin: *

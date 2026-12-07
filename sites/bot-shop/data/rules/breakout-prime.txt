@@ -1,4 +1,4 @@
-Edited Eddie: trading rules
+Breakout Prime: trading rules
 Market: XAUUSD (gold), 15-minute chart, London and New York hours.
 Entry: buy a break of the previous hour's high; sell a break of its low.
 Stop: between 2 and 4 dollars, just beyond the last swing.

@@ -5,7 +5,7 @@
       "name": "bot_shop",
       "front_man": "bot_shop_assistant",
       "hocon": "./bot_shop.network.json",
-      "description": "Answers questions about the made-up trading bots in this demo shop, and reserves a demo licence on request.",
+      "description": "Answers questions about the made-up trading bots in this demo shop, asks Edge or Luck? whether a bot's results hold up after registration, and reserves a demo licence on request.",
       "tags": [
         "agentified-website",
         "trading",
@@ -14,9 +14,9 @@
       "sample_queries": [
         "Which bots are in the shop, and what do they cost?",
         "Do the published rules of each bot still match what the seller registered?",
-        "How many trades does Steady Sam have after registration?",
-        "Reserve a licence for Steady Sam",
-        "Does Overfit Ollie have a real edge?"
+        "How many trades does Gold Pullback have after registration?",
+        "Reserve a licence for Gold Pullback",
+        "Are the results of Aurum Trend Pro real? Ask Edge or Luck? about its forward test."
       ]
     }
   ],
@@ -25,11 +25,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "http://127.0.0.1:8090"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "Calls the partner sites in allowed_peers (Edge or Luck?) after the visitor agrees; page-local actions otherwise."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

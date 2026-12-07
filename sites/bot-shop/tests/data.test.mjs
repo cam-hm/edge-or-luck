@@ -8,11 +8,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { analyze } from "../../auditor/js/stats.js";
+import { readTradesFile } from "../../auditor/js/mt5.js";
 import { StubDocument } from "./stub_document.mjs";
 
 const SITE = fileURLToPath(new URL("../", import.meta.url));
 const ROOT = path.resolve(SITE, "../..");
-const IDS = ["overfit-ollie", "steady-sam", "edited-eddie"];
+const IDS = ["aurum-trend-pro", "gold-pullback", "breakout-prime"];
+const FORWARD_FROM = "2024-01-02";
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** Every file under a folder, as relative path to content. */
@@ -53,7 +56,7 @@ test("three made-up bots, each with a registration made before the forward test"
   assert.match(bots.madeUp, /made up/);
   assert.deepEqual(bots.bots.map((b) => b.id), IDS);
   for (const bot of bots.bots) {
-    assert.ok(bot.name && bot.seller.includes("made up") && bot.description.includes("Made up"));
+    assert.ok(bot.name && bot.seller.includes("made up") && bot.description.length > 40 && bot.description.length < 330);
     assert.ok(bot.priceUsdPerMonth > 0);
     assert.deepEqual(Object.keys(bot.sellerClaims), ["backtestReturnPct", "winRatePct", "maxDrawdownPct"]);
     assert.equal(bot.registration.registeredAt, "2024-01-02");
@@ -61,9 +64,6 @@ test("three made-up bots, each with a registration made before the forward test"
     assert.match(bot.registration.rulesHash, /^[0-9a-f]{64}$/);
     assert.equal(bot.tradesFile, `data/trades/${bot.id}.csv`);
   }
-  // Ollie's claims are the big ones, Sam's the modest ones.
-  const claim = (id) => bots.bots.find((b) => b.id === id).sellerClaims.backtestReturnPct;
-  assert.ok(claim("overfit-ollie") > 2 * claim("steady-sam"));
 });
 
 test("the trades run from 2023-01-02 to 2024-12-31 and split at the registration day", async () => {
@@ -80,17 +80,17 @@ test("the trades run from 2023-01-02 to 2024-12-31 and split at the registration
   }
 });
 
-test("the registered hash matches the rules file for overfit-ollie and steady-sam, not for edited-eddie", async () => {
+test("the registered hash matches the rules file for aurum-trend-pro and gold-pullback, not for breakout-prime", async () => {
   const matches = {};
   for (const bot of bots.bots) {
     const rules = await readFile(path.join(SITE, bot.registration.rulesFile));
     matches[bot.id] = sha256(rules) === bot.registration.rulesHash;
     assert.ok(rules.toString().split("\n").filter(Boolean).length >= 5, "The rules have a few lines.");
   }
-  assert.deepEqual(matches, { "overfit-ollie": true, "steady-sam": true, "edited-eddie": false });
+  assert.deepEqual(matches, { "aurum-trend-pro": true, "gold-pullback": true, "breakout-prime": false });
   // One line was changed, such as the stop distance.
-  const eddie = (await readFile(path.join(SITE, "data/rules/edited-eddie.txt"), "utf8")).split("\n");
-  const sam = (await readFile(path.join(SITE, "data/rules/steady-sam.txt"), "utf8")).split("\n");
+  const eddie = (await readFile(path.join(SITE, "data/rules/breakout-prime.txt"), "utf8")).split("\n");
+  const sam = (await readFile(path.join(SITE, "data/rules/gold-pullback.txt"), "utf8")).split("\n");
   assert.ok(eddie.some((l) => l.startsWith("Stop: between 2 and 4 dollars")));
   assert.ok(sam.some((l) => l.startsWith("Stop: between 4 and 8 dollars")));
 });
@@ -107,11 +107,11 @@ test("the page's own hash check gives the same three results", async () => {
     assert.equal(card.el.rules.textContent, rules.toString(), "The rules text is on the card.");
   }
   assert.deepEqual(results, {
-    "overfit-ollie": ["match", "✓ Rules match the registered hash", "match"],
-    "steady-sam": ["match", "✓ Rules match the registered hash", "match"],
-    "edited-eddie": ["changed", "✗ Rules changed since registration", "changed"],
+    "aurum-trend-pro": ["match", "✓ Rules match the registered hash", "match"],
+    "gold-pullback": ["match", "✓ Rules match the registered hash", "match"],
+    "breakout-prime": ["changed", "✗ Rules changed since registration", "changed"],
   });
-  const changed = App.page.cards.get("edited-eddie");
+  const changed = App.page.cards.get("breakout-prime");
   assert.notEqual(changed.hash.hashNow, bots.bots[2].registration.rulesHash);
   assert.equal(changed.el.hashNow.hidden, false);
 });
@@ -129,6 +129,53 @@ test("a rules file that cannot be read is reported, not called a match", async (
   } finally {
     console.error = quiet;
   }
-  assert.equal(page.cards.get("steady-sam").hash.status, "error");
-  assert.equal(page.cards.get("steady-sam").el.hash.textContent, "! Could not check the rules");
+  assert.equal(page.cards.get("gold-pullback").hash.status, "error");
+  assert.equal(page.cards.get("gold-pullback").el.hash.textContent, "! Could not check the rules");
+});
+
+test("the descriptions are sales text: nothing about edge, luck, how the data was made or changed rules", () => {
+  assert.doesNotMatch(bots.madeUp + bots.bots.map((b) => `${b.id} ${b.name}`).join(" "), /overfit|ollie|steady|sam\b|eddie|edited/i);
+  for (const bot of bots.bots) {
+    assert.doesNotMatch(bot.description, /edge|luck|made up|changed|edited|no edge|overfit|random|seed|simulat|generated|hash/i, bot.id);
+    assert.ok(bot.description.split(/(?<=[.!?])\s+/).length <= 2, `${bot.id}: one or two sentences.`);
+  }
+});
+
+/** The auditor's own analysis of a bot's trades before and from the registration day. */
+async function verdicts(id) {
+  const csv = await readFile(path.join(SITE, `data/trades/${id}.csv`));
+  const all = readTradesFile(new Uint8Array(csv)).trades;
+  const before = all.filter((t) => t.openTime.slice(0, 10) < FORWARD_FROM);
+  const after = all.filter((t) => t.openTime.slice(0, 10) >= FORWARD_FROM);
+  const wins = all.filter((t) => t.profit > 0).length / all.length;
+  const perYear = Object.groupBy(all, (t) => t.openTime.slice(0, 4));
+  return { backtest: analyze(before), forward: analyze(after), winRate: wins, maxPerYear: Math.max(...Object.values(perYear).map((x) => x.length)) };
+}
+
+test("aurum-trend-pro: a strong backtest, then luck or losing in the forward test", async () => {
+  const v = await verdicts("aurum-trend-pro");
+  assert.equal(v.backtest.verdict.level, "strong");
+  assert.ok(["luck", "losing"].includes(v.forward.verdict.level), v.forward.verdict.level);
+});
+
+test("gold-pullback: a plausible real edge, strong in the forward test too", async () => {
+  const v = await verdicts("gold-pullback");
+  assert.equal(v.forward.verdict.level, "strong");
+  assert.ok(["strong", "fragile"].includes(v.backtest.verdict.level), v.backtest.verdict.level);
+  assert.ok(v.backtest.net > 0 && v.forward.net > 0);
+  assert.ok(v.winRate <= 0.5, `win rate ${v.winRate} is too high for a 2 R target`);
+  assert.ok(v.maxPerYear <= 300, `${v.maxPerYear} trades in a year`);
+});
+
+test("the seller's claims are computed from each bot's backtest trades", async () => {
+  for (const bot of bots.bots) {
+    const v = await verdicts(bot.id);
+    const csv = await readFile(path.join(SITE, bot.tradesFile));
+    const back = readTradesFile(new Uint8Array(csv)).trades.filter((t) => t.openTime.slice(0, 10) < FORWARD_FROM);
+    const wins = back.filter((t) => t.profit > 0).length;
+    assert.equal(bot.sellerClaims.winRatePct, Math.round((wins / back.length) * 1000) / 10);
+    const net = back.reduce((a, t) => a + t.net, 0);
+    assert.equal(bot.sellerClaims.backtestReturnPct, Math.round((net / 10000) * 1000) / 10);
+    assert.ok(v.backtest.trades === back.length);
+  }
 });
