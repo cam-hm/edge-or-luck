@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "bot_shop"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

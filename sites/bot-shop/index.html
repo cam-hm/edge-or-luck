@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot Shop (demo): trading bots whose sellers registered their rules</title>
+  <meta name="description" content="A made-up demo shop of trading bots. Each seller registered the bot's rules, with a SHA-256 hash and a date, before its forward test. Nothing is for sale.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1 class="brand"><span class="brand-mark" aria-hidden="true">B</span> Bot Shop <span class="badge">Demo</span></h1>
+      <p class="tagline">This shop is made up for the Edge or Luck? demo. Every bot, seller and number is made up, and nothing is for sale.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="intro-heading" class="intro">
+      <h2 id="intro-heading">Bots with registered rules</h2>
+      <p>Each seller registered the bot's rules before its forward test started: a SHA-256 hash of the rules text and a date. Your browser fetches each rules file, hashes it and compares. Trades opened before the registration date are the backtest, trades opened after it are the forward test. Judging whether a bot has an edge is the job of Edge or Luck?, not this shop.</p>
+      <p id="shop-status" role="status">Loading the bots…</p>
+    </section>
+
+    <div id="bot-list" class="bot-grid"></div>
+
+    <section id="assistant" class="assistant card" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the Bot Shop assistant</h2>
+      <p>The assistant answers questions about the bots on this page and can reserve a demo licence for you. It never sees a trade, only counts and dates.</p>
+      <p class="assistant-note">Your messages and this page's summary go to the AI provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Bot Shop is a made-up demo and an open agentic website: its agents are published in <a href="agent-manifest.json">agent-manifest.json</a> and run in your browser. Not investment advice.</p>
+    </div>
+  </footer>
+</body>
+</html>

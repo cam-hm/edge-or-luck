@@ -1,0 +1,79 @@
+{
+  "brand": "Bot Shop Assistant",
+  "networks": [
+    {
+      "name": "bot_shop",
+      "front_man": "bot_shop_assistant",
+      "hocon": "./bot_shop.network.json",
+      "description": "Answers questions about the made-up trading bots in this demo shop, and reserves a demo licence on request.",
+      "tags": [
+        "agentified-website",
+        "trading",
+        "demo-shop"
+      ],
+      "sample_queries": [
+        "Which bots are in the shop, and what do they cost?",
+        "Do the published rules of each bot still match what the seller registered?",
+        "How many trades does Steady Sam have after registration?",
+        "Reserve a licence for Steady Sam",
+        "Does Overfit Ollie have a real edge?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "bot_shop",
+    "front_man": "bot_shop_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#17324d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "bot_shop",
+        "front_man": "bot_shop_assistant",
+        "aliases": [
+          "bot_shop",
+          "bot_shop_assistant"
+        ],
+        "url": "bot_shop"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_shop",
+      "reserve_licence"
+    ]
+  }
+}

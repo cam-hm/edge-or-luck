@@ -1,0 +1,6 @@
+Overfit Ollie: trading rules
+Market: XAUUSD (gold), 15-minute chart, London and New York hours.
+Entry: buy when the close is above the 20-period average and the last bar closes up; sell on the mirror image.
+Stop: between 4 and 8 dollars, set by the size of the last bar.
+Target: 2 R, two times the stop distance.
+Risk per trade: 1 % of the account.
