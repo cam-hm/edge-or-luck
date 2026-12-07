@@ -39,7 +39,7 @@
 export const REQUIRED = ["open_time", "close_time", "symbol", "side", "lots", "open_price", "close_price", "profit"];
 export const OPTIONAL = ["stop_loss", "commission", "swap"];
 export const MAX_ROWS = 50000;
-const MAX_ERRORS = 5;
+export const MAX_ERRORS = 5;
 const TIME = /^(\d{4})[-.](\d{2})[-.](\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/;
 
 /**
@@ -118,6 +118,68 @@ function num(s) {
   return Number(s.replace(/\s/g, ""));
 }
 
+/** The fields of one trade as text, by column name. Missing optional fields are "". */
+/** @typedef {Record<string, string>} RawTrade */
+
+/**
+ * Check one trade's fields and build the trade, or say why it cannot be read. The CSV
+ * reader and the MT5 report reader (mt5.js) both use it, so they apply the same rules.
+ *
+ * @param {RawTrade} f
+ * @param {number} line  Where the trade is in its file; also breaks ties when sorting.
+ * @returns {{trade: Trade} | {error: string}}
+ */
+export function buildTrade(f, line) {
+  /** @param {string} c */
+  const get = (c) => (f[c] ?? "").trim();
+  const openTime = normaliseTime(get("open_time"));
+  const closeTime = normaliseTime(get("close_time"));
+  if (!openTime || !closeTime) return { error: "open_time and close_time must look like 2024-03-05 14:30." };
+  if (closeTime < openTime) return { error: "close_time is before open_time." };
+  const sideText = get("side").toLowerCase();
+  const side = sideText === "buy" || sideText === "long" ? 1 : sideText === "sell" || sideText === "short" ? -1 : 0;
+  if (side === 0) return { error: 'side must be "buy" or "sell".' };
+  const lots = num(get("lots"));
+  const openPrice = num(get("open_price"));
+  const closePrice = num(get("close_price"));
+  const profit = num(get("profit"));
+  if (![lots, openPrice, closePrice, profit].every(Number.isFinite) || lots <= 0 || openPrice <= 0 || closePrice <= 0) {
+    return { error: "lots, open_price and close_price must be positive numbers and profit a number." };
+  }
+  const slText = get("stop_loss");
+  const sl = slText === "" ? 0 : num(slText);
+  const commission = get("commission") === "" ? 0 : num(get("commission"));
+  const swap = get("swap") === "" ? 0 : num(get("swap"));
+  if (![sl, commission, swap].every(Number.isFinite) || sl < 0) {
+    return { error: "stop_loss, commission and swap must be numbers when given." };
+  }
+  const base = {
+    line,
+    openTime,
+    closeTime,
+    symbol: get("symbol") || "?",
+    side: /** @type {1 | -1} */ (side),
+    lots,
+    openPrice,
+    closePrice,
+    stopLoss: sl > 0 ? sl : null,
+    profit,
+    commission,
+    swap,
+    net: profit + commission + swap,
+  };
+  return { trade: { ...base, riskMoney: riskMoney(base) } };
+}
+
+/**
+ * Sort trades by close time, then by where they are in the file.
+ *
+ * @param {Trade[]} trades
+ */
+export function sortTrades(trades) {
+  return trades.sort((a, b) => (a.closeTime < b.closeTime ? -1 : a.closeTime > b.closeTime ? 1 : a.line - b.line));
+}
+
 /**
  * Parse CSV text into trades. Bad rows are skipped and reported; a file without the
  * required columns gives no trades and one error.
@@ -139,74 +201,30 @@ export function parseTradesCsv(text) {
   if (missing.length) {
     return { trades, errors: [`Missing columns: ${missing.join(", ")}. Expected: ${[...REQUIRED, ...OPTIONAL].join(", ")}.`], skipped };
   }
-  const col = Object.fromEntries([...REQUIRED, ...OPTIONAL].map((c) => [c, header.indexOf(c)]));
-  /** @param {string[]} f @param {string} c */
-  const get = (f, c) => (col[c] >= 0 ? f[col[c]] ?? "" : "");
 
   for (let i = headerLine + 1; i < lines.length; i++) {
     if (lines[i].trim() === "") continue;
     const lineNo = i + 1;
-    const fail = (/** @type {string} */ why) => {
-      skipped++;
-      if (errors.length < MAX_ERRORS) errors.push(`Line ${lineNo}: ${why}`);
-    };
     if (trades.length >= MAX_ROWS) {
-      fail(`more than ${MAX_ROWS} trades; the rest were not read.`);
+      skipped++;
+      if (errors.length < MAX_ERRORS) errors.push(`Line ${lineNo}: more than ${MAX_ROWS} trades; the rest were not read.`);
       break;
     }
     const f = splitCsvLine(lines[i], sep);
-    const openTime = normaliseTime(get(f, "open_time"));
-    const closeTime = normaliseTime(get(f, "close_time"));
-    if (!openTime || !closeTime) {
-      fail("open_time and close_time must look like 2024-03-05 14:30.");
+    /** @type {RawTrade} */
+    const raw = {};
+    for (const c of [...REQUIRED, ...OPTIONAL]) {
+      const at = header.indexOf(c);
+      raw[c] = at >= 0 ? f[at] ?? "" : "";
+    }
+    const built = buildTrade(raw, lineNo);
+    if ("error" in built) {
+      skipped++;
+      if (errors.length < MAX_ERRORS) errors.push(`Line ${lineNo}: ${built.error}`);
       continue;
     }
-    if (closeTime < openTime) {
-      fail("close_time is before open_time.");
-      continue;
-    }
-    const sideText = get(f, "side").toLowerCase();
-    const side = sideText === "buy" || sideText === "long" ? 1 : sideText === "sell" || sideText === "short" ? -1 : 0;
-    if (side === 0) {
-      fail('side must be "buy" or "sell".');
-      continue;
-    }
-    const lots = num(get(f, "lots"));
-    const openPrice = num(get(f, "open_price"));
-    const closePrice = num(get(f, "close_price"));
-    const profit = num(get(f, "profit"));
-    if (![lots, openPrice, closePrice, profit].every(Number.isFinite) || lots <= 0 || openPrice <= 0 || closePrice <= 0) {
-      fail("lots, open_price and close_price must be positive numbers and profit a number.");
-      continue;
-    }
-    const slText = get(f, "stop_loss");
-    const sl = slText === "" ? 0 : num(slText);
-    const commissionText = get(f, "commission");
-    const swapText = get(f, "swap");
-    const commission = commissionText === "" ? 0 : num(commissionText);
-    const swap = swapText === "" ? 0 : num(swapText);
-    if (![sl, commission, swap].every(Number.isFinite) || sl < 0) {
-      fail("stop_loss, commission and swap must be numbers when given.");
-      continue;
-    }
-    const base = {
-      line: lineNo,
-      openTime,
-      closeTime,
-      symbol: get(f, "symbol") || "?",
-      side: /** @type {1 | -1} */ (side),
-      lots,
-      openPrice,
-      closePrice,
-      stopLoss: sl > 0 ? sl : null,
-      profit,
-      commission,
-      swap,
-      net: profit + commission + swap,
-    };
-    trades.push({ ...base, riskMoney: riskMoney(base) });
+    trades.push(built.trade);
   }
   if (!trades.length && !errors.length) errors.push("The file has a header but no trades.");
-  trades.sort((a, b) => (a.closeTime < b.closeTime ? -1 : a.closeTime > b.closeTime ? 1 : a.line - b.line));
-  return { trades, errors, skipped };
+  return { trades: sortTrades(trades), errors, skipped };
 }

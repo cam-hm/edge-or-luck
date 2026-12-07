@@ -1,75 +1,28 @@
-// Writes the synthetic sample trade lists in sites/auditor/samples/. Deterministic: run it
-// again and the files come out the same. Every sample is made up; samples.json says how.
+// Writes the made-up sample trade lists in sites/auditor/samples/. Deterministic: run it
+// again and the files come out the same.
 //   node tools/make_samples.mjs
 import { mkdir, writeFile } from "node:fs/promises";
 import { analyze } from "../sites/auditor/js/stats.js";
-import { parseTradesCsv } from "../sites/auditor/js/trades.js";
+import { readTradesFile } from "../sites/auditor/js/mt5.js";
+import { bracketTradeList, toCsv, toMt5History, toMt5Tester, utf16 } from "./sample_formats.mjs";
 
 const OUT = new URL("../sites/auditor/samples/", import.meta.url);
-const HEADER = "open_time,close_time,symbol,side,lots,open_price,close_price,stop_loss,profit,commission,swap";
 
-/** Small seeded PRNG (mulberry32). */
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** @param {string} csv */
+const tOf = (csv) => analyze(readTradesFile(Buffer.from(csv)).trades).luck.t;
 
-const pad = (n) => String(n).padStart(2, "0");
-const fmt = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00`;
-
-/**
- * Gold trades with a fixed stop and target: each wins `target` R with probability
- * `winProb`, else loses 1 R. Sized to risk about 100 (1 % of 10,000).
- */
-function bracketTrades({ seed, count, start, end, winProb, target }) {
-  const rand = rng(seed);
-  const t0 = Date.parse(`${start}T00:00:00Z`);
-  const span = Date.parse(`${end}T00:00:00Z`) - t0;
-  const times = [];
-  while (times.length < count) {
-    const d = new Date(t0 + Math.floor(rand() * span));
-    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
-    d.setUTCHours(7 + Math.floor(rand() * 12), Math.floor(rand() * 60), 0, 0);
-    times.push(d.getTime());
-  }
-  times.sort((a, b) => a - b);
-  const rows = [];
-  let price = 1850;
-  for (const t of times) {
-    price = Math.max(1200, price * (1 + (rand() - 0.5) * 0.01));
-    const side = rand() < 0.5 ? 1 : -1;
-    const stop = Math.round((4 + rand() * 4) * 100) / 100;
-    const lots = Math.max(0.01, Math.floor((100 / (stop * 100)) * 100) / 100);
-    const r = rand() < winProb ? target : -1;
-    const open = Math.round(price * 100) / 100;
-    const close = Math.round((open + side * r * stop) * 100) / 100;
-    const sl = Math.round((open - side * stop) * 100) / 100;
-    const profit = Math.round((close - open) * side * 100 * lots * 100) / 100;
-    const commission = -Math.round(7 * lots * 100) / 100;
-    const closeTime = new Date(t + (20 + Math.floor(rand() * 280)) * 60000);
-    rows.push([fmt(new Date(t)), fmt(closeTime), "XAUUSD", side === 1 ? "buy" : "sell", lots.toFixed(2), open.toFixed(2), close.toFixed(2), sl.toFixed(2), profit.toFixed(2), commission.toFixed(2), "0.00"].join(","));
-  }
-  return [HEADER, ...rows].join("\n") + "\n";
-}
-
-const samples = [];
+const examples = [];
 
 // 1. The best of 200 bots with no edge: each wins 2 R one time in three, which is exactly
 // break-even before costs. Picking the best backtest out of many is how a luck result
 // gets sold.
 let best = null;
 for (let seed = 1; seed <= 200; seed++) {
-  const csv = bracketTrades({ seed, count: 400, start: "2023-01-02", end: "2024-12-31", winProb: 1 / 3, target: 2 });
-  const t = analyze(parseTradesCsv(csv).trades).luck.t;
+  const csv = toCsv(bracketTradeList({ seed, count: 400, start: "2023-01-02", end: "2024-12-31", winProb: 1 / 3, target: 2 }));
+  const t = tOf(csv);
   if (!best || t > best.t) best = { seed, t, csv };
 }
-samples.push({
+examples.push({
   id: "best-of-200-coin-flips",
   title: "Best of 200 coin-flip bots",
   description: `Made up. 200 bots that win 2 R one time in three (no edge before costs), 400 gold trades each in 2023-2024. This is the one with the best backtest (seed ${best.seed}).`,
@@ -77,23 +30,38 @@ samples.push({
 });
 
 // 2. A small real edge: wins 2 R with probability 0.4 (+0.2 R a trade before costs).
-samples.push({
+examples.push({
   id: "small-steady-edge",
   title: "Small steady edge",
   description: "Made up. Wins 2 R with probability 0.4, about +0.2 R a trade before costs, 2,000 gold trades in 2021-2024.",
-  csv: bracketTrades({ seed: 7, count: 2000, start: "2021-01-04", end: "2024-12-31", winProb: 0.4, target: 2 }),
+  csv: toCsv(bracketTradeList({ seed: 7, count: 2000, start: "2021-01-04", end: "2024-12-31", winProb: 0.4, target: 2 })),
 });
 
 await mkdir(OUT, { recursive: true });
-for (const s of samples) {
-  await writeFile(new URL(`${s.id}.csv`, OUT), s.csv);
-}
-const index = samples.map(({ id, title, description }) => ({ id, title, description, file: `samples/${id}.csv` }));
+for (const s of examples) await writeFile(new URL(`${s.id}.csv`, OUT), s.csv);
+const index = examples.map(({ id, title, description }) => ({ id, title, description, file: `samples/${id}.csv` }));
 await writeFile(
   new URL("../sites/auditor/js/samples.js", import.meta.url),
   `// @ts-check\n// Generated by tools/make_samples.mjs. Do not edit.\n/** @type {{id: string, title: string, description: string, file: string}[]} */\nexport const SAMPLES = ${JSON.stringify(index, null, 2)};\n`,
 );
-for (const s of samples) {
-  const rep = analyze(parseTradesCsv(s.csv).trades);
+
+// 3. MT5 reports to try the file button with: 300 made-up trades in 2024 that win 2 R
+// with probability 0.36 (+0.08 R a trade before costs), as a Strategy Tester report and
+// as an account history report. Both hold the same trades, so both give the same audit.
+const mt5 = bracketTradeList({ seed: 42, count: 300, start: "2024-01-02", end: "2024-12-31", winProb: 0.36, target: 2 });
+await mkdir(new URL("mt5/", OUT), { recursive: true });
+const files = {
+  "mt5/ReportTester-example.html": utf16(toMt5Tester(mt5)),
+  "mt5/ReportHistory-example.html": utf16(toMt5History(mt5)),
+};
+for (const [name, bytes] of Object.entries(files)) await writeFile(new URL(name, OUT), bytes);
+
+for (const s of examples) {
+  const rep = analyze(readTradesFile(Buffer.from(s.csv)).trades);
   console.log(`${s.id}: ${rep.trades} trades, net ${rep.net.toFixed(2)}, mean ${rep.r?.mean.toFixed(3)} R, t ${rep.luck.t.toFixed(2)} -> ${rep.verdict.level}`);
+}
+for (const [name, bytes] of Object.entries(files)) {
+  const read = readTradesFile(bytes);
+  const rep = analyze(read.trades);
+  console.log(`${name}: ${read.format}, ${bytes.length} bytes, ${rep.trades} trades, ${read.skipped} left out, mean ${rep.r?.mean.toFixed(3)} R, t ${rep.luck.t.toFixed(2)} -> ${rep.verdict.level}`);
 }

@@ -6,10 +6,11 @@
  */
 import { SAMPLES } from "./samples.js";
 import { MIN_TRADES, R_COVERAGE, analyze } from "./stats.js";
-import { parseTradesCsv } from "./trades.js";
+import { FORMAT_LABEL, readTradesFile } from "./mt5.js";
 
 /** @typedef {import("./stats.js").Report} Report */
-/** @typedef {{kind: "sample" | "file", name: string, title: string}} Source */
+/** @typedef {import("./mt5.js").FileFormat} FileFormat */
+/** @typedef {{kind: "sample" | "file", name: string, title: string, format?: FileFormat}} Source */
 
 /** Largest file the page reads, in bytes. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -47,11 +48,11 @@ export class AuditPage {
     /** @type {string[]} */
     this.readErrors = [];
     this.skipped = 0;
-    /** Reads a sample file; tests replace it. @type {(url: URL) => Promise<string>} */
-    this.fetchText = async (url) => {
+    /** Reads a sample file; tests replace it. @type {(url: URL) => Promise<Uint8Array>} */
+    this.fetchBytes = async (url) => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-      return res.text();
+      return new Uint8Array(await res.arrayBuffer());
     };
     this.el = {
       fileInput: /** @type {HTMLInputElement} */ (doc.getElementById("file-input")),
@@ -85,6 +86,10 @@ export class AuditPage {
       loaded: this.source ? { ...this.source, trades: r ? r.trades : 0 } : null,
       readProblems: this.readErrors.length ? { skippedRows: this.skipped, firstErrors: [...this.readErrors] } : null,
       samples: SAMPLES.map(({ id, title, description }) => ({ id, title, description })),
+      fileFormats: [
+        "CSV, one closed trade a row: open_time, close_time, symbol, side, lots, open_price, close_price, profit; optional stop_loss, commission, swap.",
+        "A MetaTrader 5 Strategy Tester report or account history report saved as HTML (Report, then HTML). Not the Excel version.",
+      ],
       report: r
         ? {
             currency: "account currency",
@@ -130,26 +135,36 @@ export class AuditPage {
     if (!sample) {
       return { ok: false, reason: `There is no example "${id}". Examples: ${this.sampleIds().join(", ")}.`, field: "id" };
     }
-    const text = await this.fetchText(new URL(`../${sample.file}`, import.meta.url));
-    return this.loadText(text, { kind: "sample", name: sample.id, title: sample.title });
+    const bytes = await this.fetchBytes(new URL(`../${sample.file}`, import.meta.url));
+    return this.loadBytes(bytes, { kind: "sample", name: sample.id, title: sample.title });
   }
 
   /**
-   * Read trades from CSV text and audit them. A file with no readable trade is refused and
-   * the trades already loaded stay.
+   * Read trades from text (CSV, or an MT5 report as HTML) and audit them.
    *
    * @param {string} text
    * @param {Source} source
    */
   loadText(text, source) {
-    const parsed = parseTradesCsv(text);
+    return this.loadBytes(new TextEncoder().encode(text), source);
+  }
+
+  /**
+   * Read trades from a file's bytes and audit them. A file with no readable trade is
+   * refused and the trades already loaded stay.
+   *
+   * @param {Uint8Array} bytes
+   * @param {Source} source
+   */
+  loadBytes(bytes, source) {
+    const parsed = readTradesFile(bytes);
     if (!parsed.trades.length) {
       const reason = `No trades could be read from ${source.title}. ${parsed.errors.join(" ")}`.trim();
       this.el.loadStatus.textContent = reason;
       this.el.loadStatus.dataset.kind = "error";
       return { ok: false, reason };
     }
-    this.source = source;
+    this.source = { ...source, format: parsed.format };
     this.readErrors = parsed.errors;
     this.skipped = parsed.skipped;
     this.report = analyze(parsed.trades);
@@ -166,7 +181,7 @@ export class AuditPage {
       this.el.loadStatus.dataset.kind = "error";
       return;
     }
-    this.loadText(await file.text(), { kind: "file", name: file.name, title: file.name });
+    this.loadBytes(new Uint8Array(await file.arrayBuffer()), { kind: "file", name: file.name, title: file.name });
   }
 
   renderSampleButtons() {
@@ -185,8 +200,9 @@ export class AuditPage {
   render() {
     const r = this.report;
     if (!r || !this.source) return;
-    const status = `Loaded ${this.source.kind === "sample" ? "example" : "file"}: ${this.source.title}, ${r.trades.toLocaleString("en-US")} trades.`;
-    this.el.loadStatus.textContent = this.skipped ? `${status} ${this.skipped} rows could not be read: ${this.readErrors.join(" ")}` : status;
+    const format = this.source.format && this.source.format !== "csv" ? ` (${FORMAT_LABEL[this.source.format]})` : "";
+    const status = `Loaded ${this.source.kind === "sample" ? "example" : "file"}: ${this.source.title}${format}, ${r.trades.toLocaleString("en-US")} trades.`;
+    this.el.loadStatus.textContent = this.skipped ? `${status} ${this.skipped} left out: ${this.readErrors.join(" ")}` : status;
     this.el.loadStatus.dataset.kind = this.skipped ? "warning" : "ok";
     this.el.report.hidden = false;
     this.el.verdict.dataset.level = r.verdict.level;

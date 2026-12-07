@@ -29,7 +29,7 @@ const { AssistantMount } = await import("../site.js");
 // The same module URL as site-actions.js imports, so this is the page's one page object.
 const { App } = await import("../js/app.js");
 // Node's fetch cannot read file: URLs, so read the example files from disk.
-App.page.fetchText = (url) => readFile(url, "utf8");
+App.page.fetchBytes = async (url) => new Uint8Array(await readFile(url));
 // All tests share this one page and run in order, as in one browser tab.
 
 class AgentifiedSiteTest {
@@ -201,7 +201,7 @@ class AgentifiedSiteTest {
     const after = await AgentifiedSiteTest.readState(registry);
     assert.deepEqual(receipt.result, after);
     assert.equal(after.version, before.version + 1);
-    assert.deepEqual(after.loaded, { kind: "sample", name: "best-of-200-coin-flips", title: "Best of 200 coin-flip bots", trades: 400 });
+    assert.deepEqual(after.loaded, { kind: "sample", name: "best-of-200-coin-flips", title: "Best of 200 coin-flip bots", format: "csv", trades: 400 });
     // Numbers worked out when the example was made (tools/make_samples.mjs).
     assert.equal(after.report.verdict.level, "fragile");
     assert.equal(after.report.luck.basis, "R");
@@ -258,6 +258,29 @@ class AgentifiedSiteTest {
     assert.equal(document.getElementById("verdict-level").textContent, "Fragile");
   }
 
+  /**
+   * The visitor's file button reads an MT5 report (UTF-16 HTML) through the page's own
+   * change handler, and the assistant's state names the format but holds no trade.
+   */
+  static async testFileButtonReadsMt5Report() {
+    const registry = await AgentifiedSiteTest.registry();
+    const bytes = new Uint8Array(await readFile(new URL("../samples/mt5/ReportTester-example.html", import.meta.url)));
+    const input = document.getElementById("file-input");
+    input.files = [{ name: "ReportTester-example.html", size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) }];
+    const version = App.page.version;
+    input.dispatch("change");
+    for (let i = 0; i < 200 && App.page.version === version; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const state = await AgentifiedSiteTest.readState(registry);
+    assert.deepEqual(state.loaded, { kind: "file", name: "ReportTester-example.html", title: "ReportTester-example.html", format: "mt5-tester", trades: 300 });
+    assert.equal(state.readProblems, null);
+    assert.equal(state.report.verdict.level, "luck");
+    assert.equal(document.getElementById("load-status").textContent, "Loaded file: ReportTester-example.html (MT5 Strategy Tester report), 300 trades.");
+    assert.equal(document.getElementById("verdict-level").textContent, "Looks like luck");
+    assert.ok(!JSON.stringify(state).includes("2024.0"), "The state has an MT5 trade time.");
+  }
+
   static async testNoDialogsAndGreeting() {
     assert.deepEqual(AssistantMount.DIALOGS, {}, "No irreversible action, so no dialog words.");
     assert.ok(AssistantMount.GREETING && !AssistantMount.GREETING.includes("TODO"));
@@ -280,5 +303,6 @@ test("load_example changes the audit and the page, as the page's button does", A
 test("load_example refuses an unknown example and changes nothing", AgentifiedSiteTest.testWriteActionRefusesUnknownExample);
 test("the assistant's state never contains a trade", AgentifiedSiteTest.testStateHasNoTrades);
 test("an unreadable file is refused and the audit shown stays", AgentifiedSiteTest.testUnreadableFileKeepsAudit);
+test("the file button reads an MT5 report", AgentifiedSiteTest.testFileButtonReadsMt5Report);
 test("no dialog words, and the greeting is filled in", AgentifiedSiteTest.testNoDialogsAndGreeting);
 test("the page has no template text left", AgentifiedSiteTest.testAssistantSectionIsFilledIn);

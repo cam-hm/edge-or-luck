@@ -21,17 +21,18 @@
   <main class="wrap">
     <section id="load" class="card" aria-labelledby="load-heading">
       <h1 id="load-heading">Check a backtest</h1>
-      <p>Load the bot's closed trades as a CSV file, one row per trade. The audit works out how likely it is that a bot with no edge at all would show the same result.</p>
+      <p>Load the bot's closed trades: a CSV file, one row per trade, or a MetaTrader 5 report. The audit works out how likely it is that a bot with no edge at all would show the same result.</p>
       <div class="load-row">
-        <label for="file-input">Trades file (CSV)</label>
-        <input id="file-input" type="file" accept=".csv,text/csv">
+        <label for="file-input">Trades file (CSV or MT5 report)</label>
+        <input id="file-input" type="file" accept=".csv,.htm,.html,text/csv,text/html">
       </div>
       <p class="or">Or try a made-up example:</p>
       <div id="sample-list" class="sample-list"></div>
       <p id="load-status" role="status"></p>
       <details class="format">
-        <summary>CSV format</summary>
-        <p>A header row with these columns, in any order: <code>open_time, close_time, symbol, side, lots, open_price, close_price, stop_loss, profit, commission, swap</code>. Times look like <code>2024-03-05 14:30</code>. <code>side</code> is <code>buy</code> or <code>sell</code>. <code>profit</code> is the result before commission and swap. <code>stop_loss</code>, <code>commission</code> and <code>swap</code> may be empty.</p>
+        <summary>File formats</summary>
+        <p><strong>MetaTrader 5:</strong> save the Strategy Tester report or the account history report as HTML (right-click the report, then Report, HTML). The Excel version is not read. The audit takes each trade's stop loss from its entry order (tester) or the S / L column (history). Try it with a made-up <a href="samples/mt5/ReportTester-example.html" download>Strategy Tester report</a> or <a href="samples/mt5/ReportHistory-example.html" download>history report</a>.</p>
+        <p><strong>CSV:</strong> a header row with these columns, in any order: <code>open_time, close_time, symbol, side, lots, open_price, close_price, stop_loss, profit, commission, swap</code>. Times look like <code>2024-03-05 14:30</code>. <code>side</code> is <code>buy</code> or <code>sell</code>. <code>profit</code> is the result before commission and swap. <code>stop_loss</code>, <code>commission</code> and <code>swap</code> may be empty.</p>
       </details>
       <p class="privacy">Your file is read in this browser and is not uploaded anywhere. The assistant below sees only the summary numbers, and sends them to the AI provider you choose.</p>
     </section>

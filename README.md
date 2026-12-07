@@ -13,14 +13,18 @@ them and never sees individual trades.
 |---|---|
 | `sites/auditor/` | The audit site: `index.html`, page code in `js/`, agent network `edge_or_luck.hocon`, `agent-manifest.json`, `site-actions.js` |
 | `sites/auditor/js/stats.js` | t statistic, p-value, "versions tried before it is luck", verdict rules |
-| `sites/auditor/js/trades.js` | CSV reader |
-| `sites/auditor/samples/` | Made-up example trade lists, written by `tools/make_samples.mjs` |
+| `sites/auditor/js/trades.js` | CSV reader, and the rules every trade must pass |
+| `sites/auditor/js/mt5.js` | MetaTrader 5 reports saved as HTML: Strategy Tester (Orders + Deals) and account history (Positions) |
+| `sites/auditor/samples/` | Made-up example trade lists and MT5 reports, written by `tools/make_samples.mjs` |
+| `tools/sample_formats.mjs` | The made-up trades, as CSV and as MT5 reports |
 | `sites/auditor/runtime/` | The agent runtime, copied unchanged from the skill |
 | `tools/agentify-website/` | Vendored agentify-website skill (Apache 2.0, see `VENDORED.txt`) |
 
 Generated, do not edit by hand: `sites/auditor/edge_or_luck.network.json`, `agent-mcp.json`,
-`.well-known/`, `bridge/` (from `npm run build`) and `js/samples.js`, `samples/*.csv`
-(from `npm run samples`).
+`.well-known/`, `bridge/` (from `npm run build`) and `js/samples.js`, `samples/` (from `npm run samples`).
+
+The MT5 layouts in `tools/sample_formats.mjs` are written from what MT5's reports contain,
+not copied from a real export. Check the reader against a real report before relying on it.
 
 ## Commands
 
