@@ -1,4 +1,4 @@
-Steady Sam: trading rules
+Gold Pullback: trading rules
 Market: XAUUSD (gold), 15-minute chart, London and New York hours.
 Entry: buy a pullback to the 50-period average in an uptrend; sell a bounce to it in a downtrend.
 Stop: between 4 and 8 dollars, just beyond the last swing.

@@ -16,6 +16,7 @@ import { ScriptedModel } from "./scripted_model.mjs";
 
 const NETWORK_NAME = "bot_shop";
 const READ_ACTION = "get_shop";
+const PARTNER_URL = "http://127.0.0.1:8090/edge_or_luck";
 const IRREVERSIBLE_ACTION = "reserve_licence";
 // The page's address in these tests. The DOM stand-in below uses it too: site.js gives
 // its own dialog only to actions from the page's origin.
@@ -36,10 +37,10 @@ globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.htm
 // set a stand-in like this for any other browser global it uses.
 globalThis.Option = StubOption;
 // The same module URL as site-actions.js imports, so this is the page's one page object.
-const { App } = await import("../js/app.js");
+const { App, AUDITOR_PAGE } = await import("../js/app.js");
 // Node's fetch cannot read file: URLs, so read the data files from disk.
 App.page.fetchBytes = async (url) => new Uint8Array(await readFile(url));
-// Handed out in the order the tests reserve: Ollie (arranged), Sam, Eddie.
+// Handed out in the order the tests reserve: Aurum (arranged), Gold Pullback, Breakout Prime.
 const CODES = ["DEMO-7MNP", "DEMO-4F7K", "DEMO-9XQ2"];
 App.page.randomCode = () => /** @type {string} */ (CODES.shift());
 const { registerActions } = await import("../site-actions.js");
@@ -262,28 +263,28 @@ class AgentifiedSiteTest {
 
   /**
    * Put the page in a state where the refused calls below are refused for their own
-   * reason: Overfit Ollie is already reserved. Safe to run again.
+   * reason: Aurum Trend Pro is already reserved. Safe to run again.
    *
    * :param registry: The action registry.
    */
   static async arrangeIrreversibleState(registry) {
     const state = await AgentifiedSiteTest.readState(registry);
-    if (!state.reservations.some((r) => r.id === "overfit-ollie")) {
-      const result = App.page.reserve("overfit-ollie");
+    if (!state.reservations.some((r) => r.id === "aurum-trend-pro")) {
+      const result = App.page.reserve("aurum-trend-pro");
       assert.equal(result.ok, true);
     }
   }
 
   /**
-   * Return valid arguments for the irreversible action. Steady Sam stays unreserved until
+   * Return valid arguments for the irreversible action. Gold Pullback stays unreserved until
    * testApprovedIrreversibleCall.
    *
    * :param state: The page state from the read action.
    * :return: The arguments.
    */
   static irreversibleArguments(state) {
-    assert.equal(state.reservations.some((r) => r.id === "steady-sam"), false, "Steady Sam was reserved too early.");
-    return {id: "steady-sam"};
+    assert.equal(state.reservations.some((r) => r.id === "gold-pullback"), false, "Gold Pullback was reserved too early.");
+    return {id: "gold-pullback"};
   }
 
   /**
@@ -296,7 +297,7 @@ class AgentifiedSiteTest {
   static refusedCalls(state) {
     return [
       {id: "no-such-bot"},
-      {id: "overfit-ollie"},
+      {id: "aurum-trend-pro"},
     ];
   }
 
@@ -397,10 +398,16 @@ class AgentifiedSiteTest {
       assert.ok(instructions.includes("is empty or starts with \"The user declined\", \"Skipped\" or \"Error from\", it did not answer: say so."));
     }
     // What the site cannot do, and the rule that keeps the model from judging a bot.
-    assert.ok(instructions.includes("This site cannot: judge whether a bot has an edge; take payments; contact sellers; give investment advice or say whether to buy;"));
-    assert.ok(instructions.includes("Never say whether a bot has an edge, is good, or is worth buying."));
-    assert.deepEqual(loaded.network.getAgentSpec(loaded.network.findFrontMan()).tools || [], []);
-    assert.ok(loaded.config.metadata.sample_queries.some((q) => q.includes("edge")), "A sample query should be one the assistant declines.");
+    assert.ok(instructions.includes("This site cannot: judge a bot itself (it can ask Edge or Luck?); take payments; contact sellers; give investment advice;"));
+    assert.ok(instructions.includes("Never say yourself that a bot has an edge, is good or is worth buying."));
+    assert.deepEqual(loaded.network.getAgentSpec(loaded.network.findFrontMan()).tools || [], [PARTNER_URL]);
+    assert.ok(instructions.includes("edge_or_luck once, in under 140 characters"));
+    assert.ok(instructions.includes("If the rules no longer match the registered hash, say so too."));
+    assert.ok(instructions.includes("always give its link from website_get_shop"));
+    assert.deepEqual(loaded.config.link_labels, {[PARTNER_URL]: "Edge or Luck?"});
+    assert.deepEqual(loaded.manifest.allowed_peers, [new URL(PARTNER_URL).origin]);
+    assert.ok(loaded.config.metadata.sample_queries.some((q) => q.includes("Edge or Luck?")), "A sample query should use the partner.");
+    assert.ok(AssistantMount.GREETING.includes("Edge or Luck?"), "The greeting says what the partner can do.");
   }
 
   /**
@@ -520,6 +527,26 @@ class AgentifiedSiteTest {
   }
 
   /**
+   * get_shop gives each bot's absolute trades file URL and the link that opens Edge or
+   * Luck? on it from the registration date. The link opens the auditor, not this page.
+   */
+  static async testStateHasAuditLinks() {
+    const registry = await AgentifiedSiteTest.registry();
+    const state = await AgentifiedSiteTest.readState(registry);
+    for (const bot of state.bots) {
+      assert.equal(bot.tradesFileUrl, `${BASE}/data/trades/${bot.id}.csv`);
+      const link = new URL(bot.auditLink);
+      assert.equal(link.origin + "/", AUDITOR_PAGE);
+      assert.equal(link.searchParams.get("trades"), bot.tradesFileUrl);
+      assert.equal(link.searchParams.get("from"), bot.registration.registeredAt);
+      const find = (el) => (el.className === "audit-link" ? el : (el.children || []).map(find).find(Boolean));
+      const anchor = find(App.page.cards.get(bot.id).root);
+      assert.equal(anchor.href, bot.auditLink);
+      assert.equal(anchor.textContent, "Audit the forward test with Edge or Luck?");
+    }
+  }
+
+  /**
    * The state lists the three bots with their registration facts, the hash check results
    * and the trade counts before and after registration, and no reservation yet. It holds
    * no trade.
@@ -529,11 +556,11 @@ class AgentifiedSiteTest {
     const state = await AgentifiedSiteTest.readState(registry);
     assert.equal(state.version, 0);
     assert.deepEqual(state.reservations, []);
-    assert.deepEqual(state.bots.map((b) => b.id), ["overfit-ollie", "steady-sam", "edited-eddie"]);
+    assert.deepEqual(state.bots.map((b) => b.id), ["aurum-trend-pro", "gold-pullback", "breakout-prime"]);
     const check = Object.fromEntries(state.bots.map((b) => [b.id, b.registration.hashCheck]));
-    assert.deepEqual(check["overfit-ollie"], {status: "match", result: "Rules match the registered hash"});
-    assert.deepEqual(check["steady-sam"], {status: "match", result: "Rules match the registered hash"});
-    assert.deepEqual(check["edited-eddie"], {status: "changed", result: "Rules changed since registration"});
+    assert.deepEqual(check["aurum-trend-pro"], {status: "match", result: "Rules match the registered hash"});
+    assert.deepEqual(check["gold-pullback"], {status: "match", result: "Rules match the registered hash"});
+    assert.deepEqual(check["breakout-prime"], {status: "changed", result: "Rules changed since registration"});
     for (const bot of state.bots) {
       assert.equal(bot.registration.registeredAt, "2024-01-02");
       assert.ok(bot.priceUsdPerMonth > 0);
@@ -549,8 +576,8 @@ class AgentifiedSiteTest {
       assert.equal(days.filter((d) => d >= "2024-01-02").length, bot.trades.afterRegistration.count);
     }
     // The card shows the same result in words, not by color alone.
-    assert.equal(App.page.cards.get("edited-eddie").el.hash.textContent, "✗ Rules changed since registration");
-    assert.equal(App.page.cards.get("steady-sam").el.hash.textContent, "✓ Rules match the registered hash");
+    assert.equal(App.page.cards.get("breakout-prime").el.hash.textContent, "✗ Rules changed since registration");
+    assert.equal(App.page.cards.get("gold-pullback").el.hash.textContent, "✓ Rules match the registered hash");
     // No trade is in the state: no open time of any trade.
     const text = JSON.stringify(state);
     for (const bot of state.bots) {
@@ -657,13 +684,13 @@ class AgentifiedSiteTest {
     // The details come from the call's bot id: its name and monthly price (39 USD in the
     // made-up data), and the dialog says nothing is charged.
     assert.deepEqual(content.details, {
-      "Bot": "Steady Sam",
+      "Bot": "Gold Pullback",
       "Seller": "Quiet Ledger Co. (made up)",
       "Monthly price": "$39 a month",
       "Charged now": "Nothing: this is a demo reservation",
     });
-    const other = AssistantMount.dialogContent({action: IRREVERSIBLE_ACTION, origin: BASE, effect: "irreversible", arguments: {id: "edited-eddie"}});
-    assert.equal(other.details["Bot"], "Edited Eddie");
+    const other = AssistantMount.dialogContent({action: IRREVERSIBLE_ACTION, origin: BASE, effect: "irreversible", arguments: {id: "breakout-prime"}});
+    assert.equal(other.details["Bot"], "Breakout Prime");
     assert.equal(other.details["Monthly price"], "$79 a month");
     assert.deepEqual(await AgentifiedSiteTest.readState(registry), before);
   }
@@ -781,7 +808,7 @@ class AgentifiedSiteTest {
       ...registry.prepare({
         kind: "action",
         action: AgentifiedSiteTest.ref(registry, IRREVERSIBLE_ACTION),
-        arguments: {id: "edited-eddie"},
+        arguments: {id: "breakout-prime"},
       }),
       ...registry.prepare({
         kind: "action",
@@ -924,20 +951,20 @@ class AgentifiedSiteTest {
     assert.deepEqual(AgentifiedSiteTest.focusedIds(), [], `website_${IRREVERSIBLE_ACTION} moved focus.`);
     assert.deepEqual(receipt.result, {
       ok: true,
-      reservation: {id: "steady-sam", name: "Steady Sam", priceUsdPerMonth: 39, code: "DEMO-4F7K"},
+      reservation: {id: "gold-pullback", name: "Gold Pullback", priceUsdPerMonth: 39, code: "DEMO-4F7K"},
       note: "Demo reservation only: nothing was charged.",
     });
     const after = await AgentifiedSiteTest.readState(registry);
     assert.equal(after.version, before.version + 1);
-    assert.deepEqual(after.reservations.map((r) => r.id), ["overfit-ollie", "steady-sam"]);
-    const card = App.page.cards.get("steady-sam");
-    assert.equal(card.el.reserveStatus.textContent, "Licence reserved for Steady Sam. Your demo code: DEMO-4F7K");
+    assert.deepEqual(after.reservations.map((r) => r.id), ["aurum-trend-pro", "gold-pullback"]);
+    const card = App.page.cards.get("gold-pullback");
+    assert.equal(card.el.reserveStatus.textContent, "Licence reserved for Gold Pullback. Your demo code: DEMO-4F7K");
     assert.equal(card.el.reserveButton.disabled, true);
 
     // The page's own button asks with the same dialog and stores the same record.
     const chatInput = new StubElement("textarea");
     document.provide("#ns-input", [chatInput]);
-    const eddie = App.page.cards.get("edited-eddie");
+    const eddie = App.page.cards.get("breakout-prime");
     eddie.el.reserveButton.dispatch("click");
     const dialog = document.body.children.at(-1);
     assert.equal(dialog?.open, true, "The page's button did not open the site's dialog.");
@@ -952,15 +979,15 @@ class AgentifiedSiteTest {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.equal(eddie.code, "DEMO-9XQ2");
-    assert.equal(eddie.el.reserveStatus.textContent, "Licence reserved for Edited Eddie. Your demo code: DEMO-9XQ2");
+    assert.equal(eddie.el.reserveStatus.textContent, "Licence reserved for Breakout Prime. Your demo code: DEMO-9XQ2");
     assert.equal(eddie.el.reserveStatus.focused, true, "The page's button did not move focus to the confirmation.");
     assert.equal(eddie.el.reserveButton.disabled, true);
 
     // A bot already reserved on this page cannot be reserved again, by either route.
-    const again = await dispatchToolCall(ctx, entry, {id: "steady-sam"}, null, []);
+    const again = await dispatchToolCall(ctx, entry, {id: "gold-pullback"}, null, []);
     assert.equal(again.result.ok, false);
     assert.match(again.result.reason, /already reserved on this page \(code DEMO-4F7K\)/);
-    assert.deepEqual((await AgentifiedSiteTest.readState(registry)).reservations.map((r) => [r.id, r.code]), [["overfit-ollie", "DEMO-7MNP"], ["steady-sam", "DEMO-4F7K"], ["edited-eddie", "DEMO-9XQ2"]]);
+    assert.deepEqual((await AgentifiedSiteTest.readState(registry)).reservations.map((r) => [r.id, r.code]), [["aurum-trend-pro", "DEMO-7MNP"], ["gold-pullback", "DEMO-4F7K"], ["breakout-prime", "DEMO-9XQ2"]]);
   }
 }
 
@@ -969,6 +996,7 @@ test("agentTools are local-only page actions or shared bridge actions, with no T
 test("a shared write lists exact callers, never \"*\"", AgentifiedSiteTest.testSharedWritesListExactCallers);
 test("front agent reads page state through a website tool", AgentifiedSiteTest.testReadActionRunsAsTool);
 test("the state has the shop, the hash checks and the trade counts, and no trade", AgentifiedSiteTest.testStateHasTheShop);
+test("each bot's state has its trades file URL and a link to Edge or Luck?", AgentifiedSiteTest.testStateHasAuditLinks);
 test("the read tool returns the page's state", AgentifiedSiteTest.testReadReturnsShop);
 test("irreversible action needs confirmation and a decline changes nothing", AgentifiedSiteTest.testIrreversibleActionNeedsConfirmation);
 test("each irreversible action has its own dialog words", AgentifiedSiteTest.testDialogWordsAreFilledIn);

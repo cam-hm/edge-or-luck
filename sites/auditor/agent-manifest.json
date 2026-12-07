@@ -72,7 +72,8 @@
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "get_audit",
-      "load_example"
+      "load_example",
+      "audit_published_trades"
     ]
   }
 }

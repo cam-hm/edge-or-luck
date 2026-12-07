@@ -31,6 +31,12 @@ export const HASH_TEXT = {
 };
 const HASH_MARK = { pending: "…", match: "✓", changed: "✗", error: "!" };
 
+/**
+ * Where Edge or Luck? is. The one place to change when the sites are deployed: the cards'
+ * links and get_shop use it, and so must the partner URL in bot_shop.hocon (README, "Linked site").
+ */
+export const AUDITOR_PAGE = "http://127.0.0.1:8090/";
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** @param {string} hash */
@@ -119,6 +125,27 @@ export class ShopPage {
   /** The folder that holds data/, as a URL. */
   get base() {
     return new URL("../", import.meta.url);
+  }
+
+  /**
+   * The absolute URL of a bot's trades file, from this page's own location.
+   *
+   * @param {Bot} bot
+   */
+  tradesUrl(bot) {
+    return new URL(bot.tradesFile, this.doc.URL).href;
+  }
+
+  /**
+   * The link that opens Edge or Luck? on a bot's trades from its registration date.
+   *
+   * @param {Bot} bot
+   */
+  auditLink(bot) {
+    const url = new URL(AUDITOR_PAGE);
+    url.searchParams.set("trades", this.tradesUrl(bot));
+    url.searchParams.set("from", bot.registration.registeredAt);
+    return url.href;
   }
 
   /** @returns {string[]} */
@@ -227,6 +254,17 @@ export class ShopPage {
   }
 
   /**
+   * @param {string} className
+   * @param {...(HTMLElement | string)} children
+   * @returns {HTMLElement}
+   */
+  wrap(className, ...children) {
+    const el = this.make("div", className);
+    el.append(...children);
+    return el;
+  }
+
+  /**
    * A button that shows or hides a panel: aria-expanded and aria-controls, and the panel
    * stays in the page with the hidden attribute.
    *
@@ -283,6 +321,10 @@ export class ShopPage {
       links.append(a);
     }
 
+    const audit = /** @type {HTMLAnchorElement} */ (this.make("a", "audit-link", "Audit the forward test with Edge or Luck?"));
+    audit.href = this.auditLink(bot);
+    const auditNote = this.make("p", "note", `Opens Edge or Luck? on this bot's trades opened on or after ${bot.registration.registeredAt}. This shop does not judge the bot.`);
+
     const registration = this.make("div", "bot-section");
     const regList = this.make("dl", "facts");
     regList.append(...this.pairs([["Registered", bot.registration.registeredAt]]));
@@ -325,7 +367,7 @@ export class ShopPage {
     reserve.append(button, reserveNote, reserveStatus);
     button.addEventListener("click", () => void this.onReserveClick(bot.id));
 
-    root.append(head, this.make("p", "bot-description", bot.description), claims, links, registration, trades, reserve);
+    root.append(head, this.make("p", "bot-description", bot.description), claims, links, registration, trades, this.wrap("bot-section audit", audit, auditNote), reserve);
     /** @type {Card & {root: HTMLElement}} */
     const card = {
       root,
@@ -428,6 +470,8 @@ export class ShopPage {
           priceUsdPerMonth: bot.priceUsdPerMonth,
           sellerClaims: { ...bot.sellerClaims },
           description: bot.description,
+          tradesFileUrl: this.tradesUrl(bot),
+          auditLink: this.auditLink(bot),
           registration: {
             registeredAt: bot.registration.registeredAt,
             rulesHash: bot.registration.rulesHash,
@@ -444,7 +488,7 @@ export class ShopPage {
       notes: [
         "The seller's claims are the sellers' own and are not checked here.",
         "Trade counts split at the registration date: a trade opened on that day or later is in the forward test.",
-        "This shop does not judge whether a bot has an edge; that is the job of Edge or Luck?.",
+        "This shop does not judge whether a bot has an edge; that is the job of Edge or Luck?. auditLink opens Edge or Luck? on the bot's trades file from its registration date.",
       ],
     };
   }

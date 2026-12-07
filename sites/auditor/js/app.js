@@ -7,21 +7,13 @@
 import { SAMPLES } from "./samples.js";
 import { MIN_TRADES, R_COVERAGE, analyze } from "./stats.js";
 import { FORMAT_LABEL, readTradesFile } from "./mt5.js";
+import { LEVEL_LABEL, MAX_FILE_BYTES, auditPublished, summarise } from "./published.js";
 
 /** @typedef {import("./stats.js").Report} Report */
 /** @typedef {import("./mt5.js").FileFormat} FileFormat */
-/** @typedef {{kind: "sample" | "file", name: string, title: string, format?: FileFormat}} Source */
+/** @typedef {{kind: "sample" | "file" | "published", name: string, title: string, format?: FileFormat}} Source */
 
-/** Largest file the page reads, in bytes. */
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-const LEVEL_LABEL = {
-  "too-few": "Too few trades",
-  losing: "Losing",
-  luck: "Looks like luck",
-  fragile: "Fragile",
-  strong: "Likely an edge",
-};
+export { MAX_FILE_BYTES };
 
 /**
  * @param {number} x
@@ -54,7 +46,15 @@ export class AuditPage {
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
       return new Uint8Array(await res.arrayBuffer());
     };
+    /** Fetches a published trades file; tests replace it. @type {typeof fetch | undefined} */
+    this.fetchImpl = undefined;
+    /** What the page says about a published file, or null. @type {{url: string, from: string | null, before: object | null, after: object} | null} */
+    this.published = null;
     this.el = {
+      published: /** @type {HTMLElement} */ (doc.getElementById("published")),
+      publishedSource: /** @type {HTMLElement} */ (doc.getElementById("published-source")),
+      publishedFrom: /** @type {HTMLElement} */ (doc.getElementById("published-from")),
+      compareRows: /** @type {HTMLElement} */ (doc.getElementById("compare-rows")),
       fileInput: /** @type {HTMLInputElement} */ (doc.getElementById("file-input")),
       sampleList: /** @type {HTMLElement} */ (doc.getElementById("sample-list")),
       loadStatus: /** @type {HTMLElement} */ (doc.getElementById("load-status")),
@@ -84,6 +84,7 @@ export class AuditPage {
     return {
       version: this.version,
       loaded: this.source ? { ...this.source, trades: r ? r.trades : 0 } : null,
+      publishedFile: this.published ? { url: this.published.url, auditedFrom: this.published.from, audited: this.published.after, before: this.published.before } : null,
       readProblems: this.readErrors.length ? { skippedRows: this.skipped, firstErrors: [...this.readErrors] } : null,
       samples: SAMPLES.map(({ id, title, description }) => ({ id, title, description })),
       fileFormats: [
@@ -164,6 +165,7 @@ export class AuditPage {
       this.el.loadStatus.dataset.kind = "error";
       return { ok: false, reason };
     }
+    this.published = null;
     this.source = { ...source, format: parsed.format };
     this.readErrors = parsed.errors;
     this.skipped = parsed.skipped;
@@ -171,6 +173,64 @@ export class AuditPage {
     this.version++;
     this.render();
     return this.getState();
+  }
+
+  /**
+   * Show an error in the status line.
+   *
+   * @param {string} reason
+   */
+  showError(reason) {
+    this.el.loadStatus.textContent = reason;
+    this.el.loadStatus.dataset.kind = "error";
+    return { ok: false, reason };
+  }
+
+  /**
+   * Read ?trades=<url>&from=<date> and, when there is a trades parameter, audit that file
+   * from that date. Bad parameters give a plain message. Without the parameters, nothing
+   * changes.
+   *
+   * @param {string} search  such as location.search
+   */
+  async loadFromQuery(search) {
+    const params = new URLSearchParams(search);
+    const url = params.get("trades");
+    const from = params.get("from");
+    if (url === null && from === null) return null;
+    if (url === null) return this.showError("The link gives a date but no trades file. Add ?trades=<file URL> or choose a file below.");
+    return this.loadPublished(url, from === null || from === "" ? undefined : from);
+  }
+
+  /**
+   * Fetch a published trades file, audit the trades opened on or after a date, and show
+   * the result with the comparison to the trades before it.
+   *
+   * @param {string} url
+   * @param {string} [from]
+   */
+  async loadPublished(url, from) {
+    this.el.loadStatus.textContent = "Reading the published file…";
+    this.el.loadStatus.dataset.kind = "ok";
+    const result = await auditPublished({ url, from }, { fetchImpl: this.fetchImpl });
+    if (!result.ok) return this.showError(result.reason);
+    this.loadTrades(result);
+    return this.getState();
+  }
+
+  /**
+   * Show an audit made by auditPublished.
+   *
+   * @param {import("./published.js").PublishedAudit} result
+   */
+  loadTrades(result) {
+    this.source = { kind: "published", name: result.url, title: result.url, format: /** @type {FileFormat} */ (result.format) };
+    this.readErrors = result.errors;
+    this.skipped = result.skipped;
+    this.report = result.after.report;
+    this.published = { url: result.url, from: result.from, after: summarise(result.after), before: result.before ? summarise(result.before) : null };
+    this.version++;
+    this.render();
   }
 
   async onFileChosen() {
@@ -197,13 +257,42 @@ export class AuditPage {
     this.el.sampleList.replaceChildren(...buttons);
   }
 
+  /** The note on which file was read and from which date, and the before and after table. */
+  renderPublished() {
+    const p = this.published;
+    this.el.published.hidden = !p;
+    if (!p) return;
+    this.el.publishedSource.textContent = `File read: ${p.url}`;
+    this.el.publishedFrom.textContent = p.from
+      ? `Only trades opened on or after ${p.from} were audited (the date the link gave). The verdict below is for those trades. The table compares them with the trades opened before that date.`
+      : "The link gave no date, so every trade in the file was audited.";
+    /** @type {[string, any][]} */
+    const rows = [];
+    if (p.from) rows.push([`Before ${p.from}`, p.before ?? { trades: 0 }]);
+    rows.push([p.from ? `From ${p.from} (audited)` : "All trades", p.after]);
+    this.el.compareRows.replaceChildren(
+      ...rows.map(([label, s]) => {
+        const tr = this.doc.createElement("tr");
+        const opened = s.trades ? `${s.openedFrom} to ${s.openedTo}` : "–";
+        for (const [i, value] of [label, s.trades.toLocaleString("en-US"), opened, s.trades ? String(s.t) : "–", s.trades ? s.verdict.label : "No trades"].entries()) {
+          const cell = this.doc.createElement(i === 0 ? "th" : "td");
+          if (i === 0) cell.setAttribute("scope", "row");
+          cell.textContent = value;
+          tr.append(cell);
+        }
+        return tr;
+      }),
+    );
+  }
+
   render() {
     const r = this.report;
     if (!r || !this.source) return;
     const format = this.source.format && this.source.format !== "csv" ? ` (${FORMAT_LABEL[this.source.format]})` : "";
-    const status = `Loaded ${this.source.kind === "sample" ? "example" : "file"}: ${this.source.title}${format}, ${r.trades.toLocaleString("en-US")} trades.`;
+    const status = `Loaded ${this.source.kind === "sample" ? "example" : this.source.kind === "published" ? "published file" : "file"}: ${this.source.title}${format}, ${r.trades.toLocaleString("en-US")} trades.`;
     this.el.loadStatus.textContent = this.skipped ? `${status} ${this.skipped} left out: ${this.readErrors.join(" ")}` : status;
     this.el.loadStatus.dataset.kind = this.skipped ? "warning" : "ok";
+    this.renderPublished();
     this.el.report.hidden = false;
     this.el.verdict.dataset.level = r.verdict.level;
     this.el.verdictLevel.textContent = LEVEL_LABEL[r.verdict.level];
@@ -256,4 +345,12 @@ export class AuditPage {
 
 export class App {
   static page = new AuditPage(document);
+}
+
+// In a browser, a link such as ?trades=<url>&from=<date> audits that file at once.
+if (typeof window !== "undefined" && window.location.search) {
+  App.page.loadFromQuery(window.location.search).catch((error) => {
+    console.error("The linked file could not be audited", error);
+    App.page.showError("The linked trades file could not be audited.");
+  });
 }

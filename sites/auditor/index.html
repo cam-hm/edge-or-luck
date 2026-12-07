@@ -37,6 +37,19 @@
       <p class="privacy">Your file is read in this browser and is not uploaded anywhere. The assistant below sees only the summary numbers, and sends them to the AI provider you choose.</p>
     </section>
 
+    <section id="published" class="card" aria-labelledby="published-heading" hidden>
+      <h2 id="published-heading">Published trades file</h2>
+      <p id="published-source" class="url-text"></p>
+      <p id="published-from"></p>
+      <div class="table-scroll">
+        <table class="years compare">
+          <caption class="visually-hidden">Trades before and from the date, with their audit</caption>
+          <thead><tr><th scope="col">Trades</th><th scope="col">Count</th><th scope="col">Opened</th><th scope="col">t</th><th scope="col">Verdict</th></tr></thead>
+          <tbody id="compare-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="report" class="card" aria-labelledby="verdict-heading" hidden>
       <div id="verdict" class="verdict">
         <h2 id="verdict-heading">Verdict: <span id="verdict-level"></span></h2>

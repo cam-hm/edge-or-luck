@@ -36,7 +36,7 @@ npm run samples      # rewrite the example trade lists (deterministic)
 npm run build        # HOCON -> network JSON, validate, write discovery files
 npm test             # network, actions and statistics; no LLM call
 npm run typecheck
-npm run serve        # http://localhost:8090
+npm run serve        # auditor http://127.0.0.1:8090, Bot Shop http://localhost:8091
 ```
 
 ## The assistant
@@ -44,6 +44,45 @@ npm run serve        # http://localhost:8090
 The visitor chooses an LLM provider and pastes their own key in the chat settings; the key
 stays in their browser. The assistant reads the page through two actions: `get_audit`
 (summary numbers only) and `load_example`. Without a key the page works on its own.
+
+## Audit a published trades file
+
+Edge or Luck? opens on `?trades=<url>&from=<YYYY-MM-DD>`: it fetches the file, audits only the
+trades opened on or after the date, says which file and date it used, and shows the same
+numbers for the trades before it. The action `audit_published_trades` (`{url, from}`, in
+`sites/auditor/js/published.js`) does the same for an assistant. It is registered on the page
+and shared in `bridge/bridge-actions.js` with `callerOrigins` `http://localhost:8091` (Bot
+Shop). It returns summaries, never trades. The file's site must send
+`Access-Control-Allow-Origin: *`.
+
+## Bot Shop
+
+`sites/bot-shop/`: a made-up shop of trading bots whose sellers registered their rules. Each
+card links to Edge or Luck? on that bot's trades from its registration date. The one constant
+`AUDITOR_PAGE` in `sites/bot-shop/js/app.js` is the auditor's base URL; change it, and the
+partner URL in `bot_shop.hocon`, when the sites are deployed.
+
+The trades files need `Access-Control-Allow-Origin: *`: `npm run serve` sends it on
+`data/trades/` (`tools/serve_sites.mjs`), and `sites/bot-shop/_headers` does the same on
+Cloudflare Pages and Netlify.
+
+### Linked site
+
+Bot Shop's assistant calls Edge or Luck?'s network `http://127.0.0.1:8090/edge_or_luck` as a
+partner. The two sites need different host names, so `npm run serve` serves the auditor as
+`127.0.0.1:8090` and Bot Shop as `localhost:8091` (the runtime's key cookie would otherwise
+reach both).
+
+- The consent card shows the partner's label (Edge or Luck?), its host and the first 140
+  characters of the request, before anything is sent. **Always allow** skips the card for every
+  partner on that host until the page is reloaded.
+- A request names the bot, its trades file URL and its registration date. The assistant is
+  told never to put names, emails, phone numbers or booking codes in it, though the runtime
+  does not filter it, so the visitor checks it on the card.
+- The partner's network runs in this browser on the visitor's key, with only the action its
+  bridge shares with Bot Shop (`audit_published_trades`). A call costs more than the card's
+  token estimate (about 2,500 tokens in a test).
+- Bot Shop reports the answer as Edge or Luck?'s, never as its own judgment.
 
 ## License
 

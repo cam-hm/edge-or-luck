@@ -93,20 +93,20 @@ const rulesText = (name, entry, stop) =>
     "",
   ].join("\n");
 
-const ollieRules = rulesText("Overfit Ollie", "buy when the close is above the 20-period average and the last bar closes up; sell on the mirror image.", "between 4 and 8 dollars, set by the size of the last bar.");
-const samRules = rulesText("Steady Sam", "buy a pullback to the 50-period average in an uptrend; sell a bounce to it in a downtrend.", "between 4 and 8 dollars, just beyond the last swing.");
-const eddieRules = rulesText("Edited Eddie", "buy a break of the previous hour's high; sell a break of its low.", "between 4 and 8 dollars, just beyond the last swing.");
+const aurumRules = rulesText("Aurum Trend Pro", "buy when the close is above the 20-period average and the last bar closes up; sell on the mirror image.", "between 4 and 8 dollars, set by the size of the last bar.");
+const pullbackRules = rulesText("Gold Pullback", "buy a pullback to the 50-period average in an uptrend; sell a bounce to it in a downtrend.", "between 4 and 8 dollars, just beyond the last swing.");
+const breakoutRules = rulesText("Breakout Prime", "buy a break of the previous hour's high; sell a break of its low.", "between 4 and 8 dollars, just beyond the last swing.");
 // What is published now: one line of the stop changed after registration. The registered hash is of the original text.
-const eddiePublished = eddieRules.replace("Stop: between 4 and 8 dollars,", "Stop: between 2 and 4 dollars,");
-if (eddiePublished === eddieRules) throw new Error("The edit to Eddie's rules did not change the text.");
+const breakoutPublished = breakoutRules.replace("Stop: between 4 and 8 dollars,", "Stop: between 2 and 4 dollars,");
+if (breakoutPublished === breakoutRules) throw new Error("The edit to Breakout Prime's rules did not change the text.");
 
-// Ollie's backtest: the best of 200 no-edge runs of 2023, as in example 1. His forward test
+// Aurum's backtest: the best of 200 no-edge runs of 2023, as in example 1. Its forward test
 // is one more no-edge run.
-let ollieBack = null;
+let aurumBack = null;
 for (let seed = 1001; seed <= 1200; seed++) {
   const csv = toCsv(bracketTradeList({ seed, count: 250, ...BACKTEST, winProb: 1 / 3, target: 2 }));
   const t = tOf(csv);
-  if (!ollieBack || t > ollieBack.t) ollieBack = { seed, t, trades: bracketTradeList({ seed, count: 250, ...BACKTEST, winProb: 1 / 3, target: 2 }) };
+  if (!aurumBack || t > aurumBack.t) aurumBack = { seed, t, trades: bracketTradeList({ seed, count: 250, ...BACKTEST, winProb: 1 / 3, target: 2 }) };
 }
 
 /** Seller's claims worked out from the backtest part, on a 10,000 account. */
@@ -130,35 +130,35 @@ const claimsOf = (trades) => {
 
 const botSpecs = [
   {
-    id: "overfit-ollie",
-    name: "Overfit Ollie",
+    id: "aurum-trend-pro",
+    name: "Aurum Trend Pro",
     seller: "Brightwave Labs (made up)",
     priceUsdPerMonth: 149,
-    description: "A trend-following gold bot with a spectacular 2023. Made up: its backtest is the best of 200 runs with no edge, and its forward test has no edge either.",
-    rules: ollieRules,
-    published: ollieRules,
-    back: ollieBack.trades,
+    description: "A trend-following bot for gold that rides the strong moves of the London and New York sessions. 2023 was its best year yet, and it trades every day the market is open.",
+    rules: aurumRules,
+    published: aurumRules,
+    back: aurumBack.trades,
     forward: bracketTradeList({ seed: 2024, count: 250, ...FORWARD, winProb: 1 / 3, target: 2 }),
   },
   {
-    id: "steady-sam",
-    name: "Steady Sam",
+    id: "gold-pullback",
+    name: "Gold Pullback",
     seller: "Quiet Ledger Co. (made up)",
     priceUsdPerMonth: 39,
-    description: "A pullback bot that makes small, steady gains on gold. Made up: it wins 2 R with probability 0.4 in both the backtest and the forward test.",
-    rules: samRules,
-    published: samRules,
-    back: bracketTradeList({ seed: 2305, count: 90, ...BACKTEST, winProb: 0.4, target: 2 }),
-    forward: bracketTradeList({ seed: 2404, count: 90, ...FORWARD, winProb: 0.4, target: 2 }),
+    description: "Buys the dip in rising gold and sells the bounce in falling gold, with a fixed stop and a fixed 2 R target on every trade. Fewer trades, calmer months.",
+    rules: pullbackRules,
+    published: pullbackRules,
+    back: bracketTradeList({ seed: 2305, count: 250, ...BACKTEST, winProb: 0.45, target: 2 }),
+    forward: bracketTradeList({ seed: 2404, count: 250, ...FORWARD, winProb: 0.45, target: 2 }),
   },
   {
-    id: "edited-eddie",
-    name: "Edited Eddie",
+    id: "breakout-prime",
+    name: "Breakout Prime",
     seller: "Northgate Signals (made up)",
     priceUsdPerMonth: 79,
-    description: "A breakout bot on gold. Made up: the seller changed one line of its published rules after registering them, so the text no longer matches the registered hash.",
-    rules: eddieRules,
-    published: eddiePublished,
+    description: "A breakout bot for gold: it trades the break of the previous hour's range, with a tight stop and a 2 R target. Built for the London open.",
+    rules: breakoutRules,
+    published: breakoutPublished,
     back: bracketTradeList({ seed: 3301, count: 160, ...BACKTEST, winProb: 0.38, target: 2 }),
     forward: bracketTradeList({ seed: 3401, count: 160, ...FORWARD, winProb: 0.38, target: 2 }),
   },
