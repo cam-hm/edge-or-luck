@@ -1,0 +1,59 @@
+{
+  "madeUp": "Every bot, seller, trade and number here is made up for the Edge or Luck? demo. Nothing is for sale.",
+  "bots": [
+    {
+      "id": "overfit-ollie",
+      "name": "Overfit Ollie",
+      "seller": "Brightwave Labs (made up)",
+      "priceUsdPerMonth": 149,
+      "sellerClaims": {
+        "backtestReturnPct": 71.7,
+        "winRatePct": 43.6,
+        "maxDrawdownPct": 17
+      },
+      "description": "A trend-following gold bot with a spectacular 2023. Made up: its backtest is the best of 200 runs with no edge, and its forward test has no edge either.",
+      "tradesFile": "data/trades/overfit-ollie.csv",
+      "registration": {
+        "registeredAt": "2024-01-02",
+        "rulesFile": "data/rules/overfit-ollie.txt",
+        "rulesHash": "3ace2970409cae30da7884fbbacc459ee540666f9015ee891a7e06d7ab778ec3"
+      }
+    },
+    {
+      "id": "steady-sam",
+      "name": "Steady Sam",
+      "seller": "Quiet Ledger Co. (made up)",
+      "priceUsdPerMonth": 39,
+      "sellerClaims": {
+        "backtestReturnPct": 10,
+        "winRatePct": 37.8,
+        "maxDrawdownPct": 8.9
+      },
+      "description": "A pullback bot that makes small, steady gains on gold. Made up: it wins 2 R with probability 0.4 in both the backtest and the forward test.",
+      "tradesFile": "data/trades/steady-sam.csv",
+      "registration": {
+        "registeredAt": "2024-01-02",
+        "rulesFile": "data/rules/steady-sam.txt",
+        "rulesHash": "2c74a1af8c6213bb8bcef1ce80e43c77fe796ccd5e80f76f2e0ab733b8dccb76"
+      }
+    },
+    {
+      "id": "edited-eddie",
+      "name": "Edited Eddie",
+      "seller": "Northgate Signals (made up)",
+      "priceUsdPerMonth": 79,
+      "sellerClaims": {
+        "backtestReturnPct": 23.6,
+        "winRatePct": 38.8,
+        "maxDrawdownPct": 13
+      },
+      "description": "A breakout bot on gold. Made up: the seller changed one line of its published rules after registering them, so the text no longer matches the registered hash.",
+      "tradesFile": "data/trades/edited-eddie.csv",
+      "registration": {
+        "registeredAt": "2024-01-02",
+        "rulesFile": "data/rules/edited-eddie.txt",
+        "rulesHash": "9212455e40535173ad1ffa2af3db2ec67754925f7eb45e5f52f324fe3a810141"
+      }
+    }
+  ]
+}

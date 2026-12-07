@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "bot_shop",
+      "front_man": "bot_shop_assistant",
+      "aliases": [
+        "bot_shop",
+        "bot_shop_assistant"
+      ],
+      "url": "bot_shop"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

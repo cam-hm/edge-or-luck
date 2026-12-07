@@ -1,0 +1,6 @@
+Steady Sam: trading rules
+Market: XAUUSD (gold), 15-minute chart, London and New York hours.
+Entry: buy a pullback to the 50-period average in an uptrend; sell a bounce to it in a downtrend.
+Stop: between 4 and 8 dollars, just beyond the last swing.
+Target: 2 R, two times the stop distance.
+Risk per trade: 1 % of the account.
