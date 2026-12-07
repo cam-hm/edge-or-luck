@@ -4,6 +4,6 @@
   "setup": ["npm ci"],
   "build": "npm run build",
   "tests": ["npm test", "npm run typecheck"],
-  "serve": { "command": "node tools/serve_sites.mjs", "url": "http://localhost:8091", "ready": "/" },
+  "serve": { "command": "node tools/serve_sites.mjs", "url": "http://localhost:8091", "ready": "/", "origins": ["http://127.0.0.1:8090"] },
   "pages": ["/"]
 }
